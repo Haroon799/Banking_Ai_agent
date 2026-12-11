@@ -1,0 +1,5 @@
+# Python standard library powers the core server, SQLite database, VAD state machine,
+# and multilingual banking NLU with zero mandatory third-party installs.
+# Optional cloud adapters use stdlib urllib or you may install extras below if desired:
+# requests>=2.31.0
+# pytest>=8.0.0

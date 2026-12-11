@@ -1,0 +1,71 @@
+{
+  "version": "1.0",
+  "bank_name": "AuraTrust Bank",
+  "agent_name": "Ananya",
+  "tone": "professional_gentle",
+  "supported_languages": ["en", "ta", "hi"],
+  "silence_policy": {
+    "prompt_after_seconds": 8,
+    "max_retries": 2,
+    "disconnect_after_seconds": 24
+  },
+  "asr_retry_policy": {
+    "max_unclear_turns": 3
+  },
+  "products": {
+    "home_loan": {
+      "label": "Home Loan",
+      "min_budget_inr": 500000,
+      "high_value_inr": 2500000,
+      "interest_rate_range": "8.40% - 9.25% p.a."
+    },
+    "personal_loan": {
+      "label": "Personal Loan",
+      "min_budget_inr": 50000,
+      "high_value_inr": 500000,
+      "interest_rate_range": "10.50% - 14.00% p.a."
+    },
+    "car_loan": {
+      "label": "Car / Auto Loan",
+      "min_budget_inr": 200000,
+      "high_value_inr": 1000000,
+      "interest_rate_range": "8.85% - 10.20% p.a."
+    },
+    "business_loan": {
+      "label": "MSME / Business Loan",
+      "min_budget_inr": 300000,
+      "high_value_inr": 2000000,
+      "interest_rate_range": "11.00% - 15.50% p.a."
+    },
+    "fixed_deposit": {
+      "label": "Fixed Deposit & Wealth",
+      "min_budget_inr": 25000,
+      "high_value_inr": 1000000,
+      "interest_rate_range": "7.10% - 7.75% p.a."
+    },
+    "credit_card": {
+      "label": "AuraTrust Signature Credit Card",
+      "min_budget_inr": 0,
+      "high_value_inr": 300000,
+      "interest_rate_range": "Zero annual fee on eligible spend"
+    }
+  },
+  "scoring": {
+    "weights": {
+      "has_name": 10,
+      "has_requirement": 20,
+      "meets_min_budget": 25,
+      "high_value_bonus": 15,
+      "has_callback_time": 10,
+      "interest_high": 20,
+      "interest_medium": 10,
+      "interest_low": 0,
+      "interest_not_interested": -50
+    },
+    "thresholds": {
+      "hot_qualified": 75,
+      "warm_follow_up": 45,
+      "cold_nurture": 20
+    }
+  }
+}
