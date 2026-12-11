@@ -28,28 +28,47 @@ function switchTab(tabName) {
   if (tabName === "rules") loadRulesEditor();
 }
 
+let isStaticMode = window.location.hostname.endsWith("github.io") || window.location.protocol === "file:";
+
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
-    ...opts,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Request failed");
-  return data;
+  if (isStaticMode && window.StaticVoiceEngine) {
+    return window.StaticVoiceEngine.request(url, opts);
+  }
+  try {
+    const res = await fetch(url, {
+      headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+      ...opts,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data;
+  } catch (err) {
+    if (window.StaticVoiceEngine && (err instanceof TypeError || url === "/api/health")) {
+      isStaticMode = true;
+      return window.StaticVoiceEngine.request(url, opts);
+    }
+    throw err;
+  }
 }
 
-// Health check & deep link check (/call/CALL-XXXX)
+// Health check & deep link check (/call/CALL-XXXX or ?call=CALL-XXXX)
 window.addEventListener("DOMContentLoaded", async () => {
   initWaveform();
   try {
-    await api("/api/health");
+    const health = await api("/api/health");
+    if (health?.mode === "github-pages-static" || isStaticMode) {
+      document.getElementById("server-health-pill").textContent = "● Live Browser Mode";
+    }
   } catch {
-    document.getElementById("server-health-pill").textContent = "● Offline";
+    document.getElementById("server-health-pill").textContent = "● Browser Demo Mode";
+    isStaticMode = true;
   }
-  const pathMatch = window.location.pathname.match(/^\/(?:call|report)\/(CALL-[A-Za-z0-9]+)$/);
-  if (pathMatch) {
+  const pathMatch = window.location.pathname.match(/\/(?:call|report)\/(CALL-[A-Za-z0-9]+)$/);
+  const queryCall = new URLSearchParams(window.location.search).get("call");
+  const targetCallId = pathMatch?.[1] || queryCall;
+  if (targetCallId) {
     switchTab("dashboard");
-    await inspectCall(pathMatch[1]);
+    await inspectCall(targetCallId);
   }
   loadScenarios();
 });
@@ -92,7 +111,8 @@ btnMic.addEventListener("click", toggleMic);
 btnAutoDemo.addEventListener("click", runAutoDemoWalkthrough);
 btnCopyLink.addEventListener("click", () => {
   if (!activeCall) return;
-  const link = `${window.location.origin}/call/${activeCall.id}`;
+  const base = window.location.href.split("?")[0];
+  const link = isStaticMode ? `${base}?call=${activeCall.id}` : `${window.location.origin}/call/${activeCall.id}`;
   navigator.clipboard?.writeText(link);
   alert(`Shareable call link copied:\n${link}`);
 });
@@ -445,7 +465,7 @@ async function stopAndUploadAudio(callId) {
     mediaRecorder.stop();
   });
   mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-  if (recordedChunks.length > 0) {
+  if (recordedChunks.length > 0 && !isStaticMode) {
     const blob = new Blob(recordedChunks, { type: "audio/webm" });
     await fetch(`/api/calls/${callId}/audio`, { method: "POST", body: blob });
   }
@@ -455,6 +475,28 @@ async function stopAndUploadAudio(callId) {
 
 // ---------------- ANALYTICS DASHBOARD ----------------
 document.getElementById("btn-refresh-dash").addEventListener("click", loadDashboard);
+document.getElementById("btn-export-csv").addEventListener("click", () => {
+  if (!isStaticMode) {
+    window.location.href = "/api/calls/export.csv";
+    return;
+  }
+  downloadTextFile("auratrust_call_analytics.csv", window.StaticVoiceEngine.exportCsv(), "text/csv");
+});
+document.getElementById("btn-export-json").addEventListener("click", () => {
+  if (!isStaticMode) {
+    window.location.href = "/api/calls/export.json";
+    return;
+  }
+  downloadTextFile("auratrust_call_analytics.json", window.StaticVoiceEngine.exportJson(), "application/json");
+});
+function downloadTextFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 document.getElementById("filter-search").addEventListener("input", loadCallsTable);
 document.getElementById("filter-status").addEventListener("change", loadCallsTable);
 document.getElementById("filter-direction").addEventListener("change", loadCallsTable);
@@ -540,7 +582,8 @@ async function inspectCall(callId) {
   box.classList.remove("hidden");
   document.getElementById("inspector-title").textContent = `${call.id} — ${call.qualification_status}`;
   document.getElementById("btn-inspector-share").onclick = () => {
-    const url = `${window.location.origin}/call/${call.id}`;
+    const base = window.location.href.split("?")[0];
+    const url = isStaticMode ? `${base}?call=${call.id}` : `${window.location.origin}/call/${call.id}`;
     navigator.clipboard?.writeText(url);
     alert(`Direct link copied:\n${url}`);
   };

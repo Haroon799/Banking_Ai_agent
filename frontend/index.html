@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AuraTrust Bank — Multilingual AI Voice Intelligence</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -163,8 +163,8 @@
           <h2>Banking Call Analytics &amp; Audit Logs</h2>
           <div class="btn-row">
             <button class="btn btn-ghost" id="btn-refresh-dash">↻ Refresh</button>
-            <a class="btn btn-ghost" href="/api/calls/export.csv" download>⬇ Export CSV</a>
-            <a class="btn btn-ghost" href="/api/calls/export.json" download>⬇ Export JSON</a>
+            <button class="btn btn-ghost" id="btn-export-csv">⬇ Export CSV</button>
+            <button class="btn btn-ghost" id="btn-export-json">⬇ Export JSON</button>
           </div>
         </div>
 
@@ -290,6 +290,7 @@ python tests/test_scenarios.py</pre>
       </section>
     </main>
   </div>
-  <script src="/app.js"></script>
+  <script src="static_engine.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
