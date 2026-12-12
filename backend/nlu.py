@@ -654,6 +654,24 @@ def _build_banking_reply(
     prod_info = rules["products"].get(prod_key) if prod_key else None
     prod_local = PRODUCT_LABELS_MULTILINGUAL.get(prod_key or "", {}).get(lang, "")
 
+    if any(w in raw_text.lower() for w in ("document", "kyc", "eligibility", "eligible", "paper", "ஆவணம்", "தகுதி", "दस्तावेज़", "पात्रता")):
+        doc_msg = {
+            "en": "For faster digital processing, we only need PAN, Aadhaar, and your latest 3-month salary slips or bank statements. ",
+            "ta": "விரைவான ஒப்புதலுக்கு பான் (PAN), ஆதார் மற்றும் கடந்த 3 மாத வங்கி அறிக்கை போதுமானது. ",
+            "hi": "तेज़ प्रक्रिया के लिए केवल पैन, आधार और पिछले 3 महीनों का बैंक स्टेटमेंट पर्याप्त है। ",
+        }[lang]
+        return doc_msg + _next_discovery_question(lang, lead, rules)
+
+    if any(w in raw_text.lower() for w in ("emi", "monthly", "tenure", "installment", "மாதாந்திர", "ईएमआई")):
+        est = compute_banking_estimate(lead)
+        if est:
+            emi_msg = {
+                "en": f"For {est['product_label']} ({est['amount_formatted']}), your {est['headline_label'].lower()} is {est['headline_value']} over {est['tenure_label']}. ",
+                "ta": f"உங்கள் {est['product_label']} ({est['amount_formatted']}) தேவைக்கு {est['tenure_label']} காலத்திற்கு {est['headline_value']} ஆகிறது. ",
+                "hi": f"आपके {est['product_label']} ({est['amount_formatted']}) के लिए {est['tenure_label']} की अवधि में अनुमानित राशि {est['headline_value']} है। ",
+            }[lang]
+            return emi_msg + _next_discovery_question(lang, lead, rules)
+
     # If user specifically asks about interest rates
     if any(w in raw_text.lower() for w in ("rate", "interest", "vatti", "வட்டி", "ब्याज", "byaj")):
         rate_str = prod_info["interest_rate_range"] if prod_info else "8.40% - 14.00% p.a. depending on the product"

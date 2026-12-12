@@ -347,11 +347,32 @@
       if (/(very interested|urgent|definitely|நிச்சயமாக|ज़रूर|हाँ बिल्कुल)/.test(low)) lead.interest_level = "high";
       if (!reply) {
         call.sentiment = event_type === "requirement_change" ? "hesitant" : "receptive";
-        reply = prefix + ({
-          en: `Thank you${lead.customer_name ? ", " + lead.customer_name : ""}! I have noted your ${lead.requirement_label || "banking"} inquiry${lead.budget_raw ? " for " + lead.budget_raw : ""}. ${lead.preferred_callback_time ? "Our Relationship Manager will call you at " + lead.preferred_callback_time + "." : "What time is convenient for a callback?"}`,
-          ta: `நன்றி${lead.customer_name ? ", " + lead.customer_name : ""}! உங்கள் ${lead.requirement_label || "வங்கி"} தேவை${lead.budget_raw ? " (" + lead.budget_raw + ")" : ""} பதிவு செய்யப்பட்டது. ${lead.preferred_callback_time ? lead.preferred_callback_time + " அன்று எங்கள் அதிகாரி அழைப்பார்." : "எப்போது அழைக்க வசதியாக இருக்கும்?"}`,
-          hi: `धन्यवाद${lead.customer_name ? ", " + lead.customer_name + " जी" : ""}! आपकी ${lead.requirement_label || "बैंकिंग"} आवश्यकता${lead.budget_raw ? " (" + lead.budget_raw + ")" : ""} दर्ज कर ली गई है। ${lead.preferred_callback_time ? "हमारे अधिकारी " + lead.preferred_callback_time + " पर कॉल करेंगे।" : "कॉलबैक के लिए कौन सा समय सुविधाजनक रहेगा?"}`
-        }[lang]);
+        if (/(document|kyc|eligibility|eligible|ஆவணம்|दस्तावेज़)/.test(low)) {
+          reply = prefix + ({
+            en: "We only need PAN, Aadhaar, and 3 months of bank statements for quick digital approval. What time is convenient for a callback?",
+            ta: "விரைவான ஒப்புதலுக்கு பான், ஆதார் மற்றும் 3 மாத வங்கி அறிக்கை போதும். எப்போது அழைக்கலாம்?",
+            hi: "तेज़ अप्रूवल के लिए केवल पैन, आधार और 3 महीने का बैंक स्टेटमेंट चाहिए। कॉलबैक के लिए कौन सा समय ठीक रहेगा?"
+          }[lang]);
+        } else if (/(emi|monthly|tenure|rate|interest|வட்டி|ब्याज)/.test(low)) {
+          const est = computeEstimate(lead);
+          reply = prefix + (est
+            ? {
+                en: `For ${est.product_label} (${est.amount_formatted}), indicative ${est.headline_label.toLowerCase()} is ${est.headline_value} at ${est.indicative_rate}. When should we call you?`,
+                ta: `உங்கள் ${est.product_label} தேவைக்கு ${est.indicative_rate} வட்டியில் ${est.headline_value} ஆகும். எப்போது அழைக்கலாம்?`,
+                hi: `आपके ${est.product_label} के लिए ${est.indicative_rate} पर अनुमानित राशि ${est.headline_value} है। कॉलबैक कब करें?`
+              }[lang]
+            : {
+                en: "Our indicative loan rates start around 8.40% p.a. depending on the product. Which loan or deposit amount are you considering?",
+                ta: "எங்கள் வட்டி விகிதம் 8.40% முதல் தொடங்குகிறது. எவ்வளவு தொகை தேவை?",
+                hi: "हमारी ब्याज दरें लगभग 8.40% से शुरू होती हैं। आप कितनी राशि देख रहे हैं?"
+              }[lang]);
+        } else {
+          reply = prefix + ({
+            en: `Thank you${lead.customer_name ? ", " + lead.customer_name : ""}! I have noted your ${lead.requirement_label || "banking"} inquiry${lead.budget_raw ? " for " + lead.budget_raw : ""}. ${lead.preferred_callback_time ? "Our Relationship Manager will call you at " + lead.preferred_callback_time + "." : "What time is convenient for a callback?"}`,
+            ta: `நன்றி${lead.customer_name ? ", " + lead.customer_name : ""}! உங்கள் ${lead.requirement_label || "வங்கி"} தேவை${lead.budget_raw ? " (" + lead.budget_raw + ")" : ""} பதிவு செய்யப்பட்டது. ${lead.preferred_callback_time ? lead.preferred_callback_time + " அன்று எங்கள் அதிகாரி அழைப்பார்." : "எப்போது அழைக்க வசதியாக இருக்கும்?"}`,
+            hi: `धन्यवाद${lead.customer_name ? ", " + lead.customer_name + " जी" : ""}! आपकी ${lead.requirement_label || "बैंकिंग"} आवश्यकता${lead.budget_raw ? " (" + lead.budget_raw + ")" : ""} दर्ज कर ली गई है। ${lead.preferred_callback_time ? "हमारे अधिकारी " + lead.preferred_callback_time + " पर कॉल करेंगे।" : "कॉलबैक के लिए कौन सा समय सुविधाजनक रहेगा?"}`
+          }[lang]);
+        }
       }
     }
 
