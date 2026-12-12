@@ -70,6 +70,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     switchTab("dashboard");
     await inspectCall(targetCallId);
   }
+  renderDynamicSuggestions();
   loadScenarios();
 });
 
@@ -100,6 +101,9 @@ const btnMic = document.getElementById("btn-mic-toggle");
 const btnInterrupt = document.getElementById("btn-interrupt");
 const btnSilence = document.getElementById("btn-silence");
 const btnAutoDemo = document.getElementById("btn-auto-demo");
+const btnComposerMic = document.getElementById("btn-composer-mic");
+const btnMiniLang = document.getElementById("btn-mini-lang");
+const btnMiniEnd = document.getElementById("btn-mini-end");
 const turnInput = document.getElementById("turn-input");
 const btnSendTurn = document.getElementById("btn-send-turn");
 
@@ -108,6 +112,17 @@ btnEnd.addEventListener("click", () => endCurrentCall("completed"));
 btnSilence.addEventListener("click", triggerSilenceEvent);
 btnInterrupt.addEventListener("click", handleBargeInButton);
 btnMic.addEventListener("click", toggleMic);
+btnComposerMic.addEventListener("click", toggleMic);
+btnMiniLang.addEventListener("click", () => {
+  if (!activeCall || activeCall.status !== "active") return;
+  const nextMap = {
+    en: "Can we please speak in Tamil?",
+    ta: "कृपया अब हिन्दी में बात करें।",
+    hi: "Please switch to English now.",
+  };
+  sendCustomerTurn(nextMap[activeCall.active_language] || nextMap.en, isSpeaking);
+});
+btnMiniEnd.addEventListener("click", () => endCurrentCall("completed"));
 btnAutoDemo.addEventListener("click", runAutoDemoWalkthrough);
 btnCopyLink.addEventListener("click", () => {
   if (!activeCall) return;
@@ -226,11 +241,15 @@ function finalizeLocalCallUI() {
 function setCallControlsEnabled(enabled) {
   btnEnd.disabled = !enabled;
   btnMic.disabled = !enabled;
+  btnComposerMic.disabled = !enabled;
+  btnMiniLang.disabled = !enabled;
+  btnMiniEnd.disabled = !enabled;
   btnInterrupt.disabled = !enabled;
   btnSilence.disabled = !enabled;
   turnInput.disabled = !enabled;
   btnSendTurn.disabled = !enabled;
   btnCopyLink.disabled = !activeCall;
+  renderDynamicSuggestions();
 }
 
 function renderActiveCall() {
@@ -297,6 +316,143 @@ function renderActiveCall() {
   revList.innerHTML = revs.length
     ? revs.map((r) => `<li><strong>${escapeHtml(r.field)}</strong>: ${escapeHtml(String(r.old || "none"))} → ${escapeHtml(String(r.new))} (${escapeHtml(r.reason)})</li>`).join("")
     : `<li class="muted">No mid-call revisions yet.</li>`;
+  renderDynamicSuggestions();
+}
+
+function getStageSuggestions() {
+  if (!activeCall) {
+    return {
+      stage: "✨ Ready to start banking call",
+      items: [
+        { label: "Start an inbound loan consultation in English", action: () => { document.getElementById("sim-direction").value = "inbound"; document.getElementById("sim-language").value = "en"; startCall(); } },
+        { label: "Start an outbound banking call in Tamil (தமிழ்)", action: () => { document.getElementById("sim-direction").value = "outbound"; document.getElementById("sim-language").value = "ta"; startCall(); } },
+        { label: "Start a Hindi (हिन्दी) consultation", action: () => { document.getElementById("sim-direction").value = "inbound"; document.getElementById("sim-language").value = "hi"; startCall(); } },
+      ],
+    };
+  }
+  if (activeCall.status !== "active") {
+    return {
+      stage: `✨ Call ${activeCall.status} (${activeCall.qualification_status})`,
+      items: [
+        { label: "Start a follow-up call (test returning customer memory)", action: () => startCall() },
+        { label: "Open Call Analytics & inspect this transcript", action: () => { switchTab("dashboard"); inspectCall(activeCall.id); } },
+      ],
+    };
+  }
+
+  const lang = activeCall.active_language || "en";
+  const lead = activeCall.lead || {};
+  const pending = activeCall.pending_clarification;
+
+  if (pending?.type === "budget") {
+    return {
+      stage: "✨ Stage: Clarifying Amount Contradiction",
+      items: [
+        { label: "Sorry for the confusion, please record ₹45 Lakhs", text: "Sorry for the confusion, please record 45 Lakhs." },
+        { label: "Keep ₹60 Lakhs and call me tomorrow at 11 AM", text: "Keep 60 Lakhs and call me tomorrow at 11 AM." },
+      ],
+    };
+  }
+  if (pending?.type === "interest") {
+    return {
+      stage: "✨ Stage: Confirming Callback / Opt-Out",
+      items: [
+        { label: "Yes, please schedule the callback for Friday evening", text: "Yes, please schedule the callback for Friday evening." },
+        { label: "No thanks, please close the request politely", text: "No thanks, please close it." },
+      ],
+    };
+  }
+  if (!lead.customer_name) {
+    const byLang = {
+      en: [
+        { label: "My name is Karthik, I need a Home Loan of ₹45 Lakhs", text: "My name is Karthik, I need a Home Loan of 45 Lakhs." },
+        { label: "Can we speak in Tamil? (தமிழில் பேசலாம்)", text: "Can we speak in Tamil?" },
+      ],
+      ta: [
+        { label: "என் பெயர் பிரியா, எனக்கு 30 லட்சம் வீட்டுக் கடன் வேண்டும்", text: "என் பெயர் பிரியா, எனக்கு 30 லட்சம் வீட்டுக் கடன் வேண்டும்." },
+        { label: "Please switch to English", text: "Please switch to English." },
+      ],
+      hi: [
+        { label: "मेरा नाम राजेश है, मुझे 25 लाख का बिज़नेस लोन चाहिए", text: "मेरा नाम राजेश है, मुझे 25 लाख का बिज़नेस लोन चाहिए।" },
+        { label: "Please switch to English", text: "Please switch to English." },
+      ],
+    };
+    return { stage: "✨ Stage 1/4: Greeting & Customer Name", items: byLang[lang] || byLang.en };
+  }
+  if (!lead.requirement) {
+    const byLang = {
+      en: [
+        { label: "I need a Home Loan of ₹45 Lakhs", text: "I need a Home Loan of 45 Lakhs." },
+        { label: "Looking for a Personal Loan of ₹6 Lakhs", text: "I need a Personal Loan of 6 Lakhs." },
+        { label: "Tell me about Fixed Deposit interest rates", text: "I want a Fixed Deposit of 12 Lakhs, what are the interest rates?" },
+      ],
+      ta: [
+        { label: "எனக்கு 30 லட்சம் வீட்டுக் கடன் வேண்டும்", text: "எனக்கு 30 லட்சம் வீட்டுக் கடன் வேண்டும்." },
+        { label: "12 லட்சம் கார் கடன் விவரம் சொல்லுங்கள்", text: "எனக்கு 12 லட்சம் கார் கடன் வேண்டும்." },
+      ],
+      hi: [
+        { label: "मुझे 25 लाख का बिज़नेस लोन चाहिए", text: "मुझे 25 लाख का बिज़नेस लोन चाहिए।" },
+        { label: "होम लोन के ब्याज दर क्या हैं?", text: "मुझे 40 लाख का होम लोन चाहिए, ब्याज दर क्या है?" },
+      ],
+    };
+    return { stage: "✨ Stage 2/4: Banking Product Discovery", items: byLang[lang] || byLang.en };
+  }
+  if (!lead.budget_raw) {
+    return {
+      stage: "✨ Stage 3/4: Target Amount & EMI Preview",
+      items: [
+        { label: "My target amount is ₹45 Lakhs", text: "My target amount is 45 Lakhs." },
+        { label: "What is your current interest rate?", text: "What is your current interest rate?" },
+      ],
+    };
+  }
+  if (!lead.preferred_callback_time) {
+    const byLang = {
+      en: [
+        { label: "I am very interested—call me tomorrow at 11 AM", text: "I am very interested. Please call me tomorrow at 11 AM." },
+        { label: "Actually I changed my mind, I want a Car Loan of ₹14 Lakhs instead", text: "Actually I changed my mind, I want a Car Loan of 14 Lakhs instead." },
+      ],
+      ta: [
+        { label: "நிச்சயமாக விண்ணப்பிக்க விரும்புகிறேன், நாளை காலை 10 மணிக்கு அழைக்கவும்", text: "நிச்சயமாக விண்ணப்பிக்க விரும்புகிறேன். நாளை காலை 10 மணிக்கு அழைக்கவும்." },
+        { label: "இல்லை, எனக்கு 14 லட்சம் கார் கடன் வேண்டும்", text: "இல்லை, எனக்கு 14 லட்சம் கார் கடன் வேண்டும்." },
+      ],
+      hi: [
+        { label: "हाँ बिल्कुल, कल शाम 5 बजे कॉलबैक करें", text: "हाँ बिल्कुल, बहुत रुचि है। कल शाम 5 बजे कॉलबैक करें।" },
+        { label: "आज क्रिकेट स्कोर क्या है? (Test off-topic)", text: "By the way, what is the cricket score today?" },
+      ],
+    };
+    return { stage: "✨ Stage 4/4: Callback Slot & Qualification", items: byLang[lang] || byLang.en };
+  }
+  return {
+    stage: "✨ Stage: Qualified Wrap-Up Ready",
+    items: [
+      { label: "Confirm my callback slot and end the call", action: () => endCurrentCall("completed") },
+      { label: "Actually switch my request to a Car Loan (₹14 Lakhs)", text: "Actually I changed my mind, I want a Car Loan of 14 Lakhs instead." },
+      { label: "What is the cricket score today? (Test off-topic steering)", text: "By the way, what is the cricket score today?" },
+    ],
+  };
+}
+
+function renderDynamicSuggestions() {
+  const tray = document.getElementById("suggestions-tray");
+  const stageLabel = document.getElementById("composer-stage-label");
+  if (!tray || !stageLabel) return;
+  const { stage, items } = getStageSuggestions();
+  stageLabel.textContent = stage;
+  tray.innerHTML = "";
+  items.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "suggestion-row";
+    btn.innerHTML = `<span class="suggestion-arrow">↳</span><span>${escapeHtml(item.label)}</span>`;
+    btn.addEventListener("click", () => {
+      if (item.action) { item.action(); return; }
+      const interrupted = isSpeaking;
+      if (interrupted) stopTTS();
+      sendCustomerTurn(item.text, interrupted);
+    });
+    tray.appendChild(btn);
+  });
 }
 
 // ---------------- BROWSER TTS + STT + BARGE-IN ----------------
